@@ -149,7 +149,7 @@ Donkey Kong 64:
     crowns: 5
     fairies: 15
     golden_bananas: 100
-    keys: 8
+    keys: 6
     medals: 15
     pearls: 3
     rainbow_coins: 10
@@ -163,7 +163,7 @@ Donkey Kong 64:
     # You can define additional values between the minimum and maximum values.
     # Minimum value is 0
     # Maximum value is 8
-    4: 50
+    2: 50
     random: 0
     random-low: 0 # random value weighted towards lower values
     random-high: 0 # random value weighted towards higher values
