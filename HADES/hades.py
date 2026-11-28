@@ -2,10 +2,11 @@ import hashlib
 import os
 import shutil
 import subprocess
+from filecmp import cmp
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from tkinter import filedialog
-from zipfile import ZipFile
+from zipfile import ZipFile, is_zipfile
 
 
 def find_hades():
@@ -53,13 +54,16 @@ def configure_client(source):
 def install_client(archipelago):
     original = Path(__file__).with_name("hades.apworld")
     installed = archipelago / "custom_worlds/hades.apworld"
+    for other in installed.parent.glob("*.apworld"):
+        if other != installed and is_zipfile(other):
+            with ZipFile(other) as archive:
+                if "hades/__init__.py" in archive.namelist():
+                    raise ValueError(f"Move the extra Hades APWorld outside custom_worlds and retry: {other}")
     release_hash = "bbf210a05d6f8cce322db23dc50befda2b0ee7b432e65c8380777e62ae3b050f"
     if installed.is_file():
         installed_hash = hashlib.sha256(installed.read_bytes()).hexdigest()
         if installed_hash == "b4346e96d34a72548572d248136f7b6794e74ff6933f1b9a7a9feeee461ae423":
             return
-        if installed_hash not in (release_hash, "18d56a27713add9874fce7b21b75a89ed260231081e670f9f281f8031ea50962"):
-            raise ValueError("CARL doesn't recognize the provided APWorld. Installation stopped.")
     if hashlib.sha256(original.read_bytes()).hexdigest() != release_hash:
         raise ValueError("CARL needs Polycosmos 0.16.3")
 
@@ -73,6 +77,11 @@ def install_client(archipelago):
                     data = configure_client(data.decode("utf-8")).encode("utf-8")
                 dst.writestr(entry, data)
 
+        if installed.is_file():
+            backups = archipelago / "CARL-backups"
+            backups.mkdir(exist_ok=True)
+            backup = Path(mkdtemp(prefix="Hades-", dir=backups))
+            shutil.copy2(installed, backup / installed.name)
         updated.replace(installed)
 
 
@@ -84,25 +93,45 @@ def install(hades_path, archipelago):
         raise ValueError("CARL couldn't verify Hades.")
     if not (archipelago / "ArchipelagoLauncher.exe").is_file():
         raise ValueError("CARL couldn't find Archipelago.")
-    install_client(archipelago)
-
     mods = content / "Mods"
     scribe = source / "StyxScribeWTREPL"
+    packages = {
+        "Polycosmos": source / "Polycosmos",
+        "ModUtil": source / "SGG_Modding-ModUtil-2.10.1",
+        "StyxScribe": scribe / "Content/Mods/StyxScribe",
+        "StyxScribeShared": scribe / "Content/Mods/StyxScribeShared",
+    }
+    for manifest in mods.rglob("modfile.txt"):
+        for name, package in packages.items():
+            if manifest.parent == mods / name:
+                continue
+            if manifest.parent.name.lower() == name.lower() or cmp(manifest, package / "modfile.txt", shallow=False):
+                raise ValueError(f"Move the extra {name} folder outside Content/Mods and retry: {manifest.parent}")
+
+    install_client(archipelago)
     files = [(scribe / "StyxScribe.py", hades_path / "StyxScribe.py"),
              (source / "modimporter.exe", content / "modimporter.exe")]
-    for package, destination in [(source / "Polycosmos", mods / "Polycosmos"),
-                                 (source / "SGG_Modding-ModUtil-2.10.1", mods / "ModUtil"),
-                                 (scribe / "Content/Mods", mods)]:
+    for name, package in packages.items():
         for file in package.rglob("*"):
             if file.is_file():
-                files.append((file, destination / file.relative_to(package)))
+                files.append((file, mods / name / file.relative_to(package)))
 
     pending = content / ".carl-import-pending"
+    backup = None
     for file, destination in files:
-        if not destination.exists():
-            pending.touch()
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(file, destination)
+        if destination.is_file():
+            if cmp(file, destination, shallow=False):
+                continue
+            if backup is None:
+                backups = hades_path / "CARL-backups"
+                backups.mkdir(exist_ok=True)
+                backup = Path(mkdtemp(prefix="Mods-", dir=backups))
+            saved = backup / destination.relative_to(hades_path)
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(destination, saved)
+        pending.touch()
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(file, destination)
 
     if pending.exists() or "Polycosmos" not in main_script.read_text(encoding="utf-8-sig"):
         subprocess.run([content / "modimporter.exe"], cwd=content, input=b"\n", check=True)

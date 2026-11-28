@@ -31,9 +31,8 @@ server = ttk.Entry(server_bar, width=30)
 server.pack(side="left", fill="x", expand=True, padx=(6, 0))
 server.focus_set()
 
-status = tk.Label(root, text="CARL is ready")
+status = tk.Label(root, text="*CARL is presenting it's launcher* (✿^‿^)")
 status.pack(pady=5)
-
 
 def slot_name(game):
     try:
