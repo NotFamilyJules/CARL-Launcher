@@ -1,4 +1,3 @@
-import hashlib
 import os
 import shutil
 import subprocess
@@ -7,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 from tkinter import filedialog
 from zipfile import ZipFile, is_zipfile
+
+from apworld import install_world, latest_release
 
 
 def find_hades():
@@ -51,41 +52,31 @@ def configure_client(source):
     )
 
 
-def install_client(archipelago):
-    original = Path(__file__).with_name("hades.apworld")
+def install_client(archipelago, original):
     installed = archipelago / "custom_worlds/hades.apworld"
     for other in installed.parent.glob("*.apworld"):
         if other != installed and is_zipfile(other):
             with ZipFile(other) as archive:
                 if "hades/__init__.py" in archive.namelist():
                     raise ValueError(f"Move the extra Hades APWorld outside custom_worlds and retry: {other}")
-    release_hash = "bbf210a05d6f8cce322db23dc50befda2b0ee7b432e65c8380777e62ae3b050f"
-    if installed.is_file():
-        installed_hash = hashlib.sha256(installed.read_bytes()).hexdigest()
-        if installed_hash == "b4346e96d34a72548572d248136f7b6794e74ff6933f1b9a7a9feeee461ae423":
-            return
-    if hashlib.sha256(original.read_bytes()).hexdigest() != release_hash:
-        raise ValueError("CARL needs Polycosmos 0.16.3")
-
-    installed.parent.mkdir(exist_ok=True)
-    with TemporaryDirectory(dir=installed.parent) as folder:
+    with TemporaryDirectory() as folder:
         updated = Path(folder) / original.name
         with ZipFile(original) as src, ZipFile(updated, "w") as dst:
+            client = src.read("hades/Client.py").decode("utf-8")
+            hooks = ("args = parser.parse_args()", "styx_scribe_path = settings.get_settings()",
+                     "    thr.start()", "        ctx.server_task =")
+            if any(client.count(hook) != 1 for hook in hooks):
+                raise ValueError("The latest Hades client needs a CARL integration update.")
             for entry in src.infolist():
                 data = src.read(entry)
                 if entry.filename == "hades/Client.py":
-                    data = configure_client(data.decode("utf-8")).encode("utf-8")
+                    data = configure_client(client).encode("utf-8")
                 dst.writestr(entry, data)
 
-        if installed.is_file():
-            backups = archipelago / "CARL-backups"
-            backups.mkdir(exist_ok=True)
-            backup = Path(mkdtemp(prefix="Hades-", dir=backups))
-            shutil.copy2(installed, backup / installed.name)
-        updated.replace(installed)
+        install_world(updated, archipelago)
 
 
-def install(hades_path, archipelago):
+def install(hades_path, archipelago, release, polycosmos):
     source = Path(__file__).resolve().parent
     content = hades_path / "Content"
     main_script = content / "Scripts/Main.lua"
@@ -96,7 +87,7 @@ def install(hades_path, archipelago):
     mods = content / "Mods"
     scribe = source / "StyxScribeWTREPL"
     packages = {
-        "Polycosmos": source / "Polycosmos",
+        "Polycosmos": polycosmos,
         "ModUtil": source / "SGG_Modding-ModUtil-2.10.1",
         "StyxScribe": scribe / "Content/Mods/StyxScribe",
         "StyxScribeShared": scribe / "Content/Mods/StyxScribeShared",
@@ -108,7 +99,7 @@ def install(hades_path, archipelago):
             if manifest.parent.name.lower() == name.lower() or cmp(manifest, package / "modfile.txt", shallow=False):
                 raise ValueError(f"Move the extra {name} folder outside Content/Mods and retry: {manifest.parent}")
 
-    install_client(archipelago)
+    install_client(archipelago, release / "hades.apworld")
     files = [(scribe / "StyxScribe.py", hades_path / "StyxScribe.py"),
              (source / "modimporter.exe", content / "modimporter.exe")]
     for name, package in packages.items():
@@ -146,7 +137,17 @@ def play(address, name, archipelago):
             return "CARL couldn't verify Hades."
         hades_path = Path(folder)
 
-    install(hades_path, archipelago)
+    bundled = Path(__file__).resolve().parent
+    release = latest_release("NaixGames/Polycosmos", bundled, "hades.apworld", "Polycosmos.zip")
+    with TemporaryDirectory() as temp:
+        polycosmos = bundled / "Polycosmos"
+        if release != bundled:
+            with ZipFile(release / "Polycosmos.zip") as package:
+                package.extractall(temp)
+            polycosmos = Path(temp) / "Polycosmos"
+            if not (polycosmos / "modfile.txt").is_file():
+                raise ValueError("The Polycosmos release is missing Polycosmos/modfile.txt.")
+        install(hades_path, archipelago, release, polycosmos)
     env = os.environ.copy()
     env["CARL_SERVER"] = address
     env["CARL_SLOT"] = name

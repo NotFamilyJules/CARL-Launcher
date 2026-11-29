@@ -11,6 +11,8 @@ from tkinter import filedialog, messagebox
 from urllib.request import urlopen, urlretrieve
 from zipfile import ZipFile
 
+from apworld import install_world, latest_release
+
 
 DATA = Path(__file__).resolve().parents[1] / "data/DK64"
 
@@ -119,10 +121,8 @@ def install(archipelago):
                        b"Counter Factor=1\r\nCulling=1\r\nEmulate Clear=1\r\nPrimary Frame Buffer=1\r\n"
                        b"Save Type=16kbit Eeprom\r\nLinking=Off\r\n")
 
-    world = archipelago / "custom_worlds/dk64.apworld"
-    if not world.is_file():
-        world.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(Path(__file__).with_name(world.name), world)
+    release = latest_release("2dos/DK64-Randomizer-Dev", Path(__file__).parent, "dk64.apworld")
+    install_world(release / "dk64.apworld", archipelago)
     adapter = archipelago / "custom_worlds/carl_dk64.apworld"
     if not adapter.exists():
         with TemporaryDirectory(dir=adapter.parent) as temp:

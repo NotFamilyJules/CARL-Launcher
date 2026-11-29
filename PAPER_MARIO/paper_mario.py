@@ -1,8 +1,9 @@
 import json
-import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from tkinter import filedialog
+
+from apworld import install_world, latest_release
 
 
 def enable_expansion_pak(archipelago):
@@ -33,10 +34,8 @@ def enable_expansion_pak(archipelago):
 
 def install(archipelago):
     enable_expansion_pak(archipelago)
-    world = archipelago / "custom_worlds/papermario.apworld"
-    if not world.exists():
-        world.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(Path(__file__).with_name(world.name), world)
+    release = latest_release("icebound777/PMR_APWorld", Path(__file__).parent, "papermario.apworld")
+    install_world(release / "papermario.apworld", archipelago)
 
 
 def play(address, name, play_patch):
