@@ -7,8 +7,6 @@ from tempfile import TemporaryDirectory, mkdtemp
 from tkinter import filedialog
 from zipfile import ZipFile, is_zipfile
 
-from apworld import install_world, latest_release
-
 
 def find_hades():
     steamapps = Path("C:/Program Files (x86)/Steam/steamapps")
@@ -52,7 +50,7 @@ def configure_client(source):
     )
 
 
-def install_client(archipelago, original):
+def install_client(archipelago, original, install_world):
     installed = archipelago / "custom_worlds/hades.apworld"
     for other in installed.parent.glob("*.apworld"):
         if other != installed and is_zipfile(other):
@@ -76,7 +74,7 @@ def install_client(archipelago, original):
         install_world(updated, archipelago)
 
 
-def install(hades_path, archipelago, release, polycosmos):
+def install(hades_path, archipelago, release, polycosmos, install_world):
     source = Path(__file__).resolve().parent
     content = hades_path / "Content"
     main_script = content / "Scripts/Main.lua"
@@ -99,7 +97,7 @@ def install(hades_path, archipelago, release, polycosmos):
             if manifest.parent.name.lower() == name.lower() or cmp(manifest, package / "modfile.txt", shallow=False):
                 raise ValueError(f"Move the extra {name} folder outside Content/Mods and retry: {manifest.parent}")
 
-    install_client(archipelago, release / "hades.apworld")
+    install_client(archipelago, release / "hades.apworld", install_world)
     files = [(scribe / "StyxScribe.py", hades_path / "StyxScribe.py"),
              (source / "modimporter.exe", content / "modimporter.exe")]
     for name, package in packages.items():
@@ -129,7 +127,7 @@ def install(hades_path, archipelago, release, polycosmos):
         pending.unlink(missing_ok=True)
 
 
-def play(address, name, archipelago):
+def play(address, name, archipelago, latest_release, install_world):
     hades_path = find_hades()
     if hades_path is None:
         folder = filedialog.askdirectory(title="Where is Hades?")
@@ -147,7 +145,7 @@ def play(address, name, archipelago):
             polycosmos = Path(temp) / "Polycosmos"
             if not (polycosmos / "modfile.txt").is_file():
                 raise ValueError("The Polycosmos release is missing Polycosmos/modfile.txt.")
-        install(hades_path, archipelago, release, polycosmos)
+        install(hades_path, archipelago, release, polycosmos, install_world)
     env = os.environ.copy()
     env["CARL_SERVER"] = address
     env["CARL_SLOT"] = name

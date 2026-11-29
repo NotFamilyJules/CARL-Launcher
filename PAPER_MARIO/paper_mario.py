@@ -3,8 +3,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from tkinter import filedialog
 
-from apworld import install_world, latest_release
-
 
 def enable_expansion_pak(archipelago):
     import yaml
@@ -32,7 +30,7 @@ def enable_expansion_pak(archipelago):
             updated.replace(path)
 
 
-def install(archipelago):
+def install(archipelago, latest_release, install_world):
     enable_expansion_pak(archipelago)
     release = latest_release("icebound777/PMR_APWorld", Path(__file__).parent, "papermario.apworld")
     install_world(release / "papermario.apworld", archipelago)

@@ -11,8 +11,6 @@ from tkinter import filedialog, messagebox
 from urllib.request import urlopen, urlretrieve
 from zipfile import ZipFile
 
-from apworld import install_world, latest_release
-
 
 DATA = Path(__file__).resolve().parents[1] / "data/DK64"
 
@@ -101,7 +99,7 @@ def find_rom(patch, name):
     return rom
 
 
-def install(archipelago):
+def install(archipelago, latest_release, install_world):
     folder = DATA / "Project64"
     exe = folder / "Project64.exe"
     if not exe.is_file():
@@ -133,14 +131,14 @@ def install(archipelago):
     return exe
 
 
-def play(address, name, archipelago):
+def play(address, name, archipelago, latest_release, install_world):
     picked = filedialog.askopenfilename(title="Choose your DK64 patch", filetypes=[("DK64 patch", "*.chunky")])
     if not picked:
         return "CARL is ready"
     rom = find_rom(Path(picked), name)
     if not rom:
         return "CARL is ready"
-    emulator = install(archipelago)
+    emulator = install(archipelago, latest_release, install_world)
     subprocess.Popen([emulator, rom], cwd=emulator.parent)
     subprocess.Popen([archipelago / "ArchipelagoLauncher.exe", "CARL DK64", "--", address], cwd=archipelago)
     return "CARL is opening Donkey Kong 64."
