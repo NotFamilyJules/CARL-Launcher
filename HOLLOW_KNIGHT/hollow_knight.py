@@ -11,10 +11,10 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen, urlretrieve
 from zipfile import ZipFile
 
-PATHS = Path("./data/paths.json")
-PATHS_JSON = json.loads(PATHS.read_text(encoding="utf-8-sig")) if PATHS.exists() else {}
-GAME = Path(PATHS_JSON["HOLLOW_KNIGHT"]) \
-    if "HOLLOW_KNIGHT" in PATHS_JSON \
+GAME_PATHS = Path(__file__).resolve().parents[1] / "data/paths.json"
+GAME_PATHS_JSON = json.loads(GAME_PATHS.read_text(encoding="utf-8-sig")) if GAME_PATHS.exists() else {}
+GAME = Path(GAME_PATHS_JSON["HOLLOW_KNIGHT"]) \
+    if "HOLLOW_KNIGHT" in GAME_PATHS_JSON \
     else Path("C:/Program Files (x86)/Steam/steamapps/common/Hollow Knight")
 CATALOG = "https://raw.githubusercontent.com/hk-modding/modlinks/14f6a9eb71bf283e36fb89c28d60b36e30b1a746/"
 MODS = ("ItemChanger", "MenuChanger", "Benchwarp", "Vasi", "QoL", "Archipelago")
@@ -70,8 +70,8 @@ def play(address, name):
         picked = filedialog.askdirectory(title="Where is Hollow Knight?")
         if not picked:
             return "CARL is ready"
-        PATHS_JSON["HOLLOW_KNIGHT"] = picked
-        PATHS.write_text(json.dumps(PATHS_JSON))
+        GAME_PATHS_JSON["HOLLOW_KNIGHT"] = picked
+        GAME_PATHS.write_text(json.dumps(GAME_PATHS_JSON))
         folder = Path(picked)
 
     data = folder / "hollow_knight_Data"
